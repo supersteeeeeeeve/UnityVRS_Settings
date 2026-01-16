@@ -1,0 +1,668 @@
+Shader "Shader Graphs/GenerateVRS"
+    {
+        Properties
+        {
+            _ShadingRateColor1x1("_ShadingRateColor1x1", Color) = (0, 0, 0, 0)
+            _ShadingRateColor2x2("_ShadingRateColor2x2", Color) = (0, 0, 0, 0)
+            _ShadingRateColor4x4("_ShadingRateColor4x4", Color) = (0, 0, 0, 0)
+            [NonModifiableTextureData][NoScaleOffset]_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D("Texture2D", 2D) = "white" {}
+            [HideInInspector][NoScaleOffset]unity_Lightmaps("unity_Lightmaps", 2DArray) = "" {}
+            [HideInInspector][NoScaleOffset]unity_LightmapsInd("unity_LightmapsInd", 2DArray) = "" {}
+            [HideInInspector][NoScaleOffset]unity_ShadowMasks("unity_ShadowMasks", 2DArray) = "" {}
+        }
+        SubShader
+        {
+            Tags
+            {
+                "RenderPipeline"="UniversalPipeline"
+                // RenderType: <None>
+                // Queue: <None>
+                // DisableBatching: <None>
+                "ShaderGraphShader"="true"
+                "ShaderGraphTargetId"="UniversalFullscreenSubTarget"
+            }
+            Pass
+            {
+                Name "DrawProcedural"
+
+            // Render State
+            Cull Off
+                Blend Off
+                ZTest Off
+                ZWrite Off
+
+            // Debug
+            // <None>
+
+            // --------------------------------------------------
+            // Pass
+
+            HLSLPROGRAM
+
+            // Pragmas
+            #pragma target 3.0
+                #pragma vertex vert
+                #pragma fragment frag
+            // #pragma enable_d3d11_debug_symbols
+
+            /* WARNING: $splice Could not find named fragment 'DotsInstancingOptions' */
+            /* WARNING: $splice Could not find named fragment 'HybridV1InjectedBuiltinProperties' */
+
+            // Keywords
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            // GraphKeywords: <None>
+
+            #define FULLSCREEN_SHADERGRAPH
+
+            // Defines
+            #define ATTRIBUTES_NEED_TEXCOORD0
+            #define ATTRIBUTES_NEED_TEXCOORD1
+            #define ATTRIBUTES_NEED_VERTEXID
+            #define VARYINGS_NEED_POSITION_WS
+            #define VARYINGS_NEED_TEXCOORD0
+            #define VARYINGS_NEED_TEXCOORD1
+
+            // Force depth texture because we need it for almost every nodes
+            // TODO: dependency system that triggers this define from position or view direction usage
+            #define REQUIRE_DEPTH_TEXTURE
+            #define REQUIRE_NORMAL_TEXTURE
+
+            /* WARNING: $splice Could not find named fragment 'PassInstancing' */
+            #define SHADERPASS SHADERPASS_DRAWPROCEDURAL
+
+            // custom interpolator pre-include
+            /* WARNING: $splice Could not find named fragment 'sgci_CustomInterpolatorPreInclude' */
+
+            // Includes
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Texture.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/TextureStack.hlsl"
+            #include "Packages/com.unity.shadergraph/Editor/Generation/Targets/Fullscreen/Includes/FullscreenShaderPass.cs.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Input.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/UnityInstancing.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include_with_pragmas "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRenderingKeywords.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRendering.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/DebugMipmapStreamingMacros.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ShaderGraphFunctions.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTransforms.hlsl"
+            #include "Packages/com.unity.shadergraph/ShaderGraphLibrary/Functions.hlsl"
+
+            // --------------------------------------------------
+            // Structs and Packing
+
+            // custom interpolators pre packing
+            /* WARNING: $splice Could not find named fragment 'CustomInterpolatorPrePacking' */
+
+            struct Attributes
+                {
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(ATTRIBUTES_NEED_INSTANCEID)
+                     uint instanceID : INSTANCEID_SEMANTIC;
+                    #endif
+                     uint vertexID : VERTEXID_SEMANTIC;
+                };
+                struct SurfaceDescriptionInputs
+                {
+                     float3 WorldSpacePosition;
+                     float4 ScreenPosition;
+                     float2 NDCPosition;
+                     float2 PixelPosition;
+                     float4 uv0;
+                };
+                struct Varyings
+                {
+                     float4 positionCS : SV_POSITION;
+                     float4 texCoord0;
+                     float4 texCoord1;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                     uint instanceID : CUSTOM_INSTANCE_ID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                     uint stereoTargetEyeIndexAsBlendIdx0 : BLENDINDICES0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                     uint stereoTargetEyeIndexAsRTArrayIdx : SV_RenderTargetArrayIndex;
+                    #endif
+                };
+                struct VertexDescriptionInputs
+                {
+                };
+                struct PackedVaryings
+                {
+                     float4 positionCS : SV_POSITION;
+                     float4 texCoord0 : INTERP0;
+                     float4 texCoord1 : INTERP1;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                     uint instanceID : CUSTOM_INSTANCE_ID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                     uint stereoTargetEyeIndexAsBlendIdx0 : BLENDINDICES0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                     uint stereoTargetEyeIndexAsRTArrayIdx : SV_RenderTargetArrayIndex;
+                    #endif
+                };
+
+            PackedVaryings PackVaryings (Varyings input)
+                {
+                    PackedVaryings output;
+                    ZERO_INITIALIZE(PackedVaryings, output);
+                    output.positionCS = input.positionCS;
+                    output.texCoord0.xyzw = input.texCoord0;
+                    output.texCoord1.xyzw = input.texCoord1;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                    output.instanceID = input.instanceID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                    output.stereoTargetEyeIndexAsBlendIdx0 = input.stereoTargetEyeIndexAsBlendIdx0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                    output.stereoTargetEyeIndexAsRTArrayIdx = input.stereoTargetEyeIndexAsRTArrayIdx;
+                    #endif
+                    return output;
+                }
+
+                Varyings UnpackVaryings (PackedVaryings input)
+                {
+                    Varyings output;
+                    output.positionCS = input.positionCS;
+                    output.texCoord0 = input.texCoord0.xyzw;
+                    output.texCoord1 = input.texCoord1.xyzw;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                    output.instanceID = input.instanceID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                    output.stereoTargetEyeIndexAsBlendIdx0 = input.stereoTargetEyeIndexAsBlendIdx0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                    output.stereoTargetEyeIndexAsRTArrayIdx = input.stereoTargetEyeIndexAsRTArrayIdx;
+                    #endif
+                    return output;
+                }
+
+
+            // --------------------------------------------------
+            // Graph
+
+            // Graph Properties
+            CBUFFER_START(UnityPerMaterial)
+                float4 _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D_TexelSize;
+                float4 _ShadingRateColor1x1;
+                float4 _ShadingRateColor2x2;
+                float4 _ShadingRateColor4x4;
+                UNITY_TEXTURE_STREAMING_DEBUG_VARS;
+                CBUFFER_END
+
+
+                // Object and Global properties
+                SAMPLER(SamplerState_Point_Clamp);
+                TEXTURE2D(_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D);
+                SAMPLER(sampler_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D);
+                float _FlipY;
+
+            // Graph Includes
+            // GraphIncludes: <None>
+
+            // Graph Functions
+
+                TEXTURE2D_X(_MotionVectorTexture);
+                float2 Unity_Universal_SampleBuffer_MotionVectors_float(float2 uv)
+                {
+                    uint2 pixelCoords = uint2(uv * _ScreenSize.xy);
+                    return LOAD_TEXTURE2D_X_LOD(_MotionVectorTexture, pixelCoords, 0).xy;
+                }
+
+                void Unity_Length_float2(float2 In, out float Out)
+                {
+                    Out = length(In);
+                }
+
+                void Unity_Multiply_float_float(float A, float B, out float Out)
+                {
+                    Out = A * B;
+                }
+
+                void Unity_Saturate_float(float In, out float Out)
+                {
+                    Out = saturate(In);
+                }
+
+                void Unity_Step_float(float Edge, float In, out float Out)
+                {
+                    Out = step(Edge, In);
+                }
+
+                void Unity_Maximum_float(float A, float B, out float Out)
+                {
+                    Out = max(A, B);
+                }
+
+                void Unity_Lerp_float4(float4 A, float4 B, float4 T, out float4 Out)
+                {
+                    Out = lerp(A, B, T);
+                }
+
+            // Custom interpolators pre vertex
+            /* WARNING: $splice Could not find named fragment 'CustomInterpolatorPreVertex' */
+
+            // Graph Vertex
+            // GraphVertex: <None>
+
+            // Custom interpolators, pre surface
+            /* WARNING: $splice Could not find named fragment 'CustomInterpolatorPreSurface' */
+
+            // Graph Pixel
+            struct SurfaceDescription
+                {
+                    float3 BaseColor;
+                    float Alpha;
+                };
+
+                SurfaceDescription SurfaceDescriptionFunction(SurfaceDescriptionInputs IN)
+                {
+                    SurfaceDescription surface = (SurfaceDescription)0;
+                    float4 _Property_e1786c5ea8f3438dbcf9913bb8e4cf4d_Out_0_Vector4 = _ShadingRateColor1x1;
+                    float4 _Property_a402e89a1add4229861cba358b1f68d4_Out_0_Vector4 = _ShadingRateColor2x2;
+                    float2 _URPSampleBuffer_fda7fccf24934ecf887f9af6a15ade47_Output_2_Vector2 = Unity_Universal_SampleBuffer_MotionVectors_float(float4(IN.NDCPosition.xy, 0, 0).xy);
+                    float _Length_930bd4fe89ed4c5cb1a0e8ee00b42e72_Out_1_Float;
+                    Unity_Length_float2(_URPSampleBuffer_fda7fccf24934ecf887f9af6a15ade47_Output_2_Vector2, _Length_930bd4fe89ed4c5cb1a0e8ee00b42e72_Out_1_Float);
+                    float _Multiply_e39ebbea6f3144749c99ec0aa3dd691e_Out_2_Float;
+                    Unity_Multiply_float_float(_Length_930bd4fe89ed4c5cb1a0e8ee00b42e72_Out_1_Float, 50, _Multiply_e39ebbea6f3144749c99ec0aa3dd691e_Out_2_Float);
+                    float _Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float;
+                    Unity_Saturate_float(_Multiply_e39ebbea6f3144749c99ec0aa3dd691e_Out_2_Float, _Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float);
+                    float _Multiply_b1cb848c4c194088b2a5cdefdf6c9990_Out_2_Float;
+                    Unity_Multiply_float_float(_Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float, _Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float, _Multiply_b1cb848c4c194088b2a5cdefdf6c9990_Out_2_Float);
+                    float4 _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4 = SAMPLE_TEXTURE2D(UnityBuildTexture2DStructNoScale(_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D).tex, UnityBuildSamplerStateStruct(SamplerState_Point_Clamp).samplerstate, UnityBuildTexture2DStructNoScale(_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D).GetTransformedUV(IN.uv0.xy) );
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_R_4_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.r;
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_G_5_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.g;
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_B_6_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.b;
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_A_7_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.a;
+                    float _Step_baeb6fde0fd4445baf742f22464ddea7_Out_2_Float;
+                    Unity_Step_float(float(0.5), _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_R_4_Float, _Step_baeb6fde0fd4445baf742f22464ddea7_Out_2_Float);
+                    float _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float;
+                    Unity_Maximum_float(_Multiply_b1cb848c4c194088b2a5cdefdf6c9990_Out_2_Float, _Step_baeb6fde0fd4445baf742f22464ddea7_Out_2_Float, _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float);
+                    float _Step_16d64901763c42c6be451fc0dd579322_Out_2_Float;
+                    Unity_Step_float(float(0.1), _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float, _Step_16d64901763c42c6be451fc0dd579322_Out_2_Float);
+                    float4 _Lerp_9b6bd29f64ae4f919792806f68d562f8_Out_3_Vector4;
+                    Unity_Lerp_float4(_Property_e1786c5ea8f3438dbcf9913bb8e4cf4d_Out_0_Vector4, _Property_a402e89a1add4229861cba358b1f68d4_Out_0_Vector4, (_Step_16d64901763c42c6be451fc0dd579322_Out_2_Float.xxxx), _Lerp_9b6bd29f64ae4f919792806f68d562f8_Out_3_Vector4);
+                    float4 _Property_5a9c78a91bb144b08f84f9fd931542d6_Out_0_Vector4 = _ShadingRateColor4x4;
+                    float _Step_8516c091845f49cf86d9a0fbd688c6d7_Out_2_Float;
+                    Unity_Step_float(float(0.66), _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float, _Step_8516c091845f49cf86d9a0fbd688c6d7_Out_2_Float);
+                    float4 _Lerp_237503b2fbc141e1b66cff0608f5149a_Out_3_Vector4;
+                    Unity_Lerp_float4(_Lerp_9b6bd29f64ae4f919792806f68d562f8_Out_3_Vector4, _Property_5a9c78a91bb144b08f84f9fd931542d6_Out_0_Vector4, (_Step_8516c091845f49cf86d9a0fbd688c6d7_Out_2_Float.xxxx), _Lerp_237503b2fbc141e1b66cff0608f5149a_Out_3_Vector4);
+                    surface.BaseColor = (_Lerp_237503b2fbc141e1b66cff0608f5149a_Out_3_Vector4.xyz);
+                    surface.Alpha = float(1);
+                    return surface;
+                }
+
+            // --------------------------------------------------
+            // Build Graph Inputs
+
+            SurfaceDescriptionInputs BuildSurfaceDescriptionInputs(Varyings input)
+                {
+                    SurfaceDescriptionInputs output;
+                    ZERO_INITIALIZE(SurfaceDescriptionInputs, output);
+
+                    float3 normalWS = SHADERGRAPH_SAMPLE_SCENE_NORMAL(input.texCoord0.xy);
+                    float4 tangentWS = float4(0, 1, 0, 0); // We can't access the tangent in screen space
+
+
+
+
+                    float3 viewDirWS = normalize(input.texCoord1.xyz);
+                    float linearDepth = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH(input.texCoord0.xy), _ZBufferParams);
+                    float3 cameraForward = -UNITY_MATRIX_V[2].xyz;
+                    float camearDistance = linearDepth / dot(viewDirWS, cameraForward);
+                    float3 positionWS = viewDirWS * camearDistance + GetCameraPositionWS();
+
+
+                    output.WorldSpacePosition = positionWS;
+                    output.ScreenPosition = float4(input.texCoord0.xy, 0, 1);
+                    output.uv0 = input.texCoord0;
+                    output.NDCPosition = input.texCoord0.xy;
+
+                #if defined(SHADER_STAGE_FRAGMENT) && defined(VARYINGS_NEED_CULLFACE)
+                #define BUILD_SURFACE_DESCRIPTION_INPUTS_OUTPUT_FACESIGN output.FaceSign =                    IS_FRONT_VFACE(input.cullFace, true, false);
+                #else
+                #define BUILD_SURFACE_DESCRIPTION_INPUTS_OUTPUT_FACESIGN
+                #endif
+                #undef BUILD_SURFACE_DESCRIPTION_INPUTS_OUTPUT_FACESIGN
+
+                        return output;
+                }
+
+            // --------------------------------------------------
+            // Main
+
+            #include "Packages/com.unity.shadergraph/Editor/Generation/Targets/Fullscreen/Includes/FullscreenCommon.hlsl"
+            #include "Packages/com.unity.shadergraph/Editor/Generation/Targets/Fullscreen/Includes/FullscreenDrawProcedural.hlsl"
+
+            ENDHLSL
+            }
+            Pass
+            {
+                Name "Blit"
+
+            // Render State
+            Cull Off
+                Blend Off
+                ZTest Off
+                ZWrite Off
+
+            // Debug
+            // <None>
+
+            // --------------------------------------------------
+            // Pass
+
+            HLSLPROGRAM
+
+            // Pragmas
+            #pragma target 3.0
+                #pragma vertex vert
+                #pragma fragment frag
+            // #pragma enable_d3d11_debug_symbols
+
+            /* WARNING: $splice Could not find named fragment 'DotsInstancingOptions' */
+            /* WARNING: $splice Could not find named fragment 'HybridV1InjectedBuiltinProperties' */
+
+            // Keywords
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            // GraphKeywords: <None>
+
+            #define FULLSCREEN_SHADERGRAPH
+
+            // Defines
+            #define ATTRIBUTES_NEED_TEXCOORD0
+            #define ATTRIBUTES_NEED_TEXCOORD1
+            #define ATTRIBUTES_NEED_VERTEXID
+            #define VARYINGS_NEED_POSITION_WS
+            #define VARYINGS_NEED_TEXCOORD0
+            #define VARYINGS_NEED_TEXCOORD1
+
+            // Force depth texture because we need it for almost every nodes
+            // TODO: dependency system that triggers this define from position or view direction usage
+            #define REQUIRE_DEPTH_TEXTURE
+            #define REQUIRE_NORMAL_TEXTURE
+
+            /* WARNING: $splice Could not find named fragment 'PassInstancing' */
+            #define SHADERPASS SHADERPASS_BLIT
+
+            // custom interpolator pre-include
+            /* WARNING: $splice Could not find named fragment 'sgci_CustomInterpolatorPreInclude' */
+
+            // Includes
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Texture.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/TextureStack.hlsl"
+            #include "Packages/com.unity.shadergraph/Editor/Generation/Targets/Fullscreen/Includes/FullscreenShaderPass.cs.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Input.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/UnityInstancing.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include_with_pragmas "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRenderingKeywords.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRendering.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/DebugMipmapStreamingMacros.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ShaderGraphFunctions.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTransforms.hlsl"
+            #include "Packages/com.unity.shadergraph/ShaderGraphLibrary/Functions.hlsl"
+
+            // --------------------------------------------------
+            // Structs and Packing
+
+            // custom interpolators pre packing
+            /* WARNING: $splice Could not find named fragment 'CustomInterpolatorPrePacking' */
+
+            struct Attributes
+                {
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(ATTRIBUTES_NEED_INSTANCEID)
+                     uint instanceID : INSTANCEID_SEMANTIC;
+                    #endif
+                     uint vertexID : VERTEXID_SEMANTIC;
+                     float3 positionOS : POSITION;
+                };
+                struct SurfaceDescriptionInputs
+                {
+                     float3 WorldSpacePosition;
+                     float4 ScreenPosition;
+                     float2 NDCPosition;
+                     float2 PixelPosition;
+                     float4 uv0;
+                };
+                struct Varyings
+                {
+                     float4 positionCS : SV_POSITION;
+                     float4 texCoord0;
+                     float4 texCoord1;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                     uint instanceID : CUSTOM_INSTANCE_ID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                     uint stereoTargetEyeIndexAsBlendIdx0 : BLENDINDICES0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                     uint stereoTargetEyeIndexAsRTArrayIdx : SV_RenderTargetArrayIndex;
+                    #endif
+                };
+                struct VertexDescriptionInputs
+                {
+                };
+                struct PackedVaryings
+                {
+                     float4 positionCS : SV_POSITION;
+                     float4 texCoord0 : INTERP0;
+                     float4 texCoord1 : INTERP1;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                     uint instanceID : CUSTOM_INSTANCE_ID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                     uint stereoTargetEyeIndexAsBlendIdx0 : BLENDINDICES0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                     uint stereoTargetEyeIndexAsRTArrayIdx : SV_RenderTargetArrayIndex;
+                    #endif
+                };
+
+            PackedVaryings PackVaryings (Varyings input)
+                {
+                    PackedVaryings output;
+                    ZERO_INITIALIZE(PackedVaryings, output);
+                    output.positionCS = input.positionCS;
+                    output.texCoord0.xyzw = input.texCoord0;
+                    output.texCoord1.xyzw = input.texCoord1;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                    output.instanceID = input.instanceID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                    output.stereoTargetEyeIndexAsBlendIdx0 = input.stereoTargetEyeIndexAsBlendIdx0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                    output.stereoTargetEyeIndexAsRTArrayIdx = input.stereoTargetEyeIndexAsRTArrayIdx;
+                    #endif
+                    return output;
+                }
+
+                Varyings UnpackVaryings (PackedVaryings input)
+                {
+                    Varyings output;
+                    output.positionCS = input.positionCS;
+                    output.texCoord0 = input.texCoord0.xyzw;
+                    output.texCoord1 = input.texCoord1.xyzw;
+                    #if UNITY_ANY_INSTANCING_ENABLED || defined(VARYINGS_NEED_INSTANCEID)
+                    output.instanceID = input.instanceID;
+                    #endif
+                    #if (defined(UNITY_STEREO_MULTIVIEW_ENABLED)) || (defined(UNITY_STEREO_INSTANCING_ENABLED) && (defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)))
+                    output.stereoTargetEyeIndexAsBlendIdx0 = input.stereoTargetEyeIndexAsBlendIdx0;
+                    #endif
+                    #if (defined(UNITY_STEREO_INSTANCING_ENABLED))
+                    output.stereoTargetEyeIndexAsRTArrayIdx = input.stereoTargetEyeIndexAsRTArrayIdx;
+                    #endif
+                    return output;
+                }
+
+
+            // --------------------------------------------------
+            // Graph
+
+            // Graph Properties
+            CBUFFER_START(UnityPerMaterial)
+                float4 _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D_TexelSize;
+                float4 _ShadingRateColor1x1;
+                float4 _ShadingRateColor2x2;
+                float4 _ShadingRateColor4x4;
+                UNITY_TEXTURE_STREAMING_DEBUG_VARS;
+                CBUFFER_END
+
+
+                // Object and Global properties
+                SAMPLER(SamplerState_Point_Clamp);
+                TEXTURE2D(_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D);
+                SAMPLER(sampler_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D);
+                float _FlipY;
+
+            // Graph Includes
+            // GraphIncludes: <None>
+
+            // Graph Functions
+
+                TEXTURE2D_X(_MotionVectorTexture);
+                float2 Unity_Universal_SampleBuffer_MotionVectors_float(float2 uv)
+                {
+                    uint2 pixelCoords = uint2(uv * _ScreenSize.xy);
+                    return LOAD_TEXTURE2D_X_LOD(_MotionVectorTexture, pixelCoords, 0).xy;
+                }
+
+                void Unity_Length_float2(float2 In, out float Out)
+                {
+                    Out = length(In);
+                }
+
+                void Unity_Multiply_float_float(float A, float B, out float Out)
+                {
+                    Out = A * B;
+                }
+
+                void Unity_Saturate_float(float In, out float Out)
+                {
+                    Out = saturate(In);
+                }
+
+                void Unity_Step_float(float Edge, float In, out float Out)
+                {
+                    Out = step(Edge, In);
+                }
+
+                void Unity_Maximum_float(float A, float B, out float Out)
+                {
+                    Out = max(A, B);
+                }
+
+                void Unity_Lerp_float4(float4 A, float4 B, float4 T, out float4 Out)
+                {
+                    Out = lerp(A, B, T);
+                }
+
+            // Custom interpolators pre vertex
+            /* WARNING: $splice Could not find named fragment 'CustomInterpolatorPreVertex' */
+
+            // Graph Vertex
+            // GraphVertex: <None>
+
+            // Custom interpolators, pre surface
+            /* WARNING: $splice Could not find named fragment 'CustomInterpolatorPreSurface' */
+
+            // Graph Pixel
+            struct SurfaceDescription
+                {
+                    float3 BaseColor;
+                    float Alpha;
+                };
+
+                SurfaceDescription SurfaceDescriptionFunction(SurfaceDescriptionInputs IN)
+                {
+                    SurfaceDescription surface = (SurfaceDescription)0;
+                    float4 _Property_e1786c5ea8f3438dbcf9913bb8e4cf4d_Out_0_Vector4 = _ShadingRateColor1x1;
+                    float4 _Property_a402e89a1add4229861cba358b1f68d4_Out_0_Vector4 = _ShadingRateColor2x2;
+                    float2 _URPSampleBuffer_fda7fccf24934ecf887f9af6a15ade47_Output_2_Vector2 = Unity_Universal_SampleBuffer_MotionVectors_float(float4(IN.NDCPosition.xy, 0, 0).xy);
+                    float _Length_930bd4fe89ed4c5cb1a0e8ee00b42e72_Out_1_Float;
+                    Unity_Length_float2(_URPSampleBuffer_fda7fccf24934ecf887f9af6a15ade47_Output_2_Vector2, _Length_930bd4fe89ed4c5cb1a0e8ee00b42e72_Out_1_Float);
+                    float _Multiply_e39ebbea6f3144749c99ec0aa3dd691e_Out_2_Float;
+                    Unity_Multiply_float_float(_Length_930bd4fe89ed4c5cb1a0e8ee00b42e72_Out_1_Float, 50, _Multiply_e39ebbea6f3144749c99ec0aa3dd691e_Out_2_Float);
+                    float _Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float;
+                    Unity_Saturate_float(_Multiply_e39ebbea6f3144749c99ec0aa3dd691e_Out_2_Float, _Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float);
+                    float _Multiply_b1cb848c4c194088b2a5cdefdf6c9990_Out_2_Float;
+                    Unity_Multiply_float_float(_Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float, _Saturate_bedfc0f07bab412b83d4fd6e063378e8_Out_1_Float, _Multiply_b1cb848c4c194088b2a5cdefdf6c9990_Out_2_Float);
+                    float4 _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4 = SAMPLE_TEXTURE2D(UnityBuildTexture2DStructNoScale(_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D).tex, UnityBuildSamplerStateStruct(SamplerState_Point_Clamp).samplerstate, UnityBuildTexture2DStructNoScale(_SampleTexture2D_0993192cdddd47aea0900c55de2424a6_Texture_1_Texture2D).GetTransformedUV(IN.uv0.xy) );
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_R_4_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.r;
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_G_5_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.g;
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_B_6_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.b;
+                    float _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_A_7_Float = _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_RGBA_0_Vector4.a;
+                    float _Step_baeb6fde0fd4445baf742f22464ddea7_Out_2_Float;
+                    Unity_Step_float(float(0.5), _SampleTexture2D_0993192cdddd47aea0900c55de2424a6_R_4_Float, _Step_baeb6fde0fd4445baf742f22464ddea7_Out_2_Float);
+                    float _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float;
+                    Unity_Maximum_float(_Multiply_b1cb848c4c194088b2a5cdefdf6c9990_Out_2_Float, _Step_baeb6fde0fd4445baf742f22464ddea7_Out_2_Float, _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float);
+                    float _Step_16d64901763c42c6be451fc0dd579322_Out_2_Float;
+                    Unity_Step_float(float(0.1), _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float, _Step_16d64901763c42c6be451fc0dd579322_Out_2_Float);
+                    float4 _Lerp_9b6bd29f64ae4f919792806f68d562f8_Out_3_Vector4;
+                    Unity_Lerp_float4(_Property_e1786c5ea8f3438dbcf9913bb8e4cf4d_Out_0_Vector4, _Property_a402e89a1add4229861cba358b1f68d4_Out_0_Vector4, (_Step_16d64901763c42c6be451fc0dd579322_Out_2_Float.xxxx), _Lerp_9b6bd29f64ae4f919792806f68d562f8_Out_3_Vector4);
+                    float4 _Property_5a9c78a91bb144b08f84f9fd931542d6_Out_0_Vector4 = _ShadingRateColor4x4;
+                    float _Step_8516c091845f49cf86d9a0fbd688c6d7_Out_2_Float;
+                    Unity_Step_float(float(0.66), _Maximum_a6ca187ff81442f9aaf7606ec20f5fa2_Out_2_Float, _Step_8516c091845f49cf86d9a0fbd688c6d7_Out_2_Float);
+                    float4 _Lerp_237503b2fbc141e1b66cff0608f5149a_Out_3_Vector4;
+                    Unity_Lerp_float4(_Lerp_9b6bd29f64ae4f919792806f68d562f8_Out_3_Vector4, _Property_5a9c78a91bb144b08f84f9fd931542d6_Out_0_Vector4, (_Step_8516c091845f49cf86d9a0fbd688c6d7_Out_2_Float.xxxx), _Lerp_237503b2fbc141e1b66cff0608f5149a_Out_3_Vector4);
+                    surface.BaseColor = (_Lerp_237503b2fbc141e1b66cff0608f5149a_Out_3_Vector4.xyz);
+                    surface.Alpha = float(1);
+                    return surface;
+                }
+
+            // --------------------------------------------------
+            // Build Graph Inputs
+
+            SurfaceDescriptionInputs BuildSurfaceDescriptionInputs(Varyings input)
+                {
+                    SurfaceDescriptionInputs output;
+                    ZERO_INITIALIZE(SurfaceDescriptionInputs, output);
+
+                    float3 normalWS = SHADERGRAPH_SAMPLE_SCENE_NORMAL(input.texCoord0.xy);
+                    float4 tangentWS = float4(0, 1, 0, 0); // We can't access the tangent in screen space
+
+
+
+
+                    float3 viewDirWS = normalize(input.texCoord1.xyz);
+                    float linearDepth = LinearEyeDepth(SHADERGRAPH_SAMPLE_SCENE_DEPTH(input.texCoord0.xy), _ZBufferParams);
+                    float3 cameraForward = -UNITY_MATRIX_V[2].xyz;
+                    float camearDistance = linearDepth / dot(viewDirWS, cameraForward);
+                    float3 positionWS = viewDirWS * camearDistance + GetCameraPositionWS();
+
+
+                    output.WorldSpacePosition = positionWS;
+                    output.ScreenPosition = float4(input.texCoord0.xy, 0, 1);
+                    output.uv0 = input.texCoord0;
+                    output.NDCPosition = input.texCoord0.xy;
+
+                #if defined(SHADER_STAGE_FRAGMENT) && defined(VARYINGS_NEED_CULLFACE)
+                #define BUILD_SURFACE_DESCRIPTION_INPUTS_OUTPUT_FACESIGN output.FaceSign =                    IS_FRONT_VFACE(input.cullFace, true, false);
+                #else
+                #define BUILD_SURFACE_DESCRIPTION_INPUTS_OUTPUT_FACESIGN
+                #endif
+                #undef BUILD_SURFACE_DESCRIPTION_INPUTS_OUTPUT_FACESIGN
+
+                        return output;
+                }
+
+            // --------------------------------------------------
+            // Main
+
+            #include "Packages/com.unity.shadergraph/Editor/Generation/Targets/Fullscreen/Includes/FullscreenCommon.hlsl"
+            #include "Packages/com.unity.shadergraph/Editor/Generation/Targets/Fullscreen/Includes/FullscreenBlit.hlsl"
+
+            ENDHLSL
+            }
+        }
+        CustomEditor "UnityEditor.Rendering.Fullscreen.ShaderGraph.FullscreenShaderGUI"
+        FallBack "Hidden/Shader Graph/FallbackError"
+    }
